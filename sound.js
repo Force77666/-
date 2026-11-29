@@ -147,10 +147,30 @@ const SoundEngine = (() => {
     o.start(t); o.stop(t + 0.14);
   }
 
+  /** Разблокировка личной награды: щелчок замка + золотисто-изумрудный мажорный перелив */
+  function reward(combo = 1) {
+    const c = ready(); if (!c) return;
+    const t = c.currentTime + 0.005;
+    // Мягкий механический «щелчок открытого замка»
+    note(c, { freq: 420, type: 'triangle', start: t, dur: 0.045, gain: 0.18, attack: 0.003 });
+    note(c, { freq: 680, type: 'sine',     start: t + 0.032, dur: 0.06, gain: 0.22, attack: 0.003 });
+    // Сияющий восходящий аккорд (D5 -> F#5 -> A5 -> C#6 -> D6)
+    const step = Math.min(Math.max(combo - 1, 0), 8);
+    const base = 587.33 * Math.pow(2, step / 24);
+    [0, 4, 7, 11, 12].forEach((semi, i) => {
+      const f = base * Math.pow(2, semi / 12);
+      const st = t + 0.06 + i * 0.055;
+      note(c, { freq: f,       type: 'sine',     start: st, dur: 0.55, gain: 0.16, attack: 0.01, send: 0.55 });
+      note(c, { freq: f * 1.5, type: 'triangle', start: st + 0.01, dur: 0.42, gain: 0.045, attack: 0.015, send: 0.65, detune: 5 });
+    });
+    // Тёплый басовый фундамент
+    note(c, { freq: base / 2, type: 'sine', start: t + 0.05, dur: 0.55, gain: 0.14, attack: 0.02, send: 0.25 });
+  }
+
   function setEnabled(v) {
     enabled = !!v;
     localStorage.setItem(KEY, enabled ? '1' : '0');
   }
 
-  return { click, complete, cosmic, remove, setEnabled, isEnabled: () => enabled, unlock };
+  return { click, complete, cosmic, remove, reward, setEnabled, isEnabled: () => enabled, unlock };
 })();

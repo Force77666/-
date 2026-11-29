@@ -1,5 +1,5 @@
 /* Service Worker: офлайн-кэш оболочки приложения */
-const CACHE = 'tasks-v4';
+const CACHE = 'tasks-v5';
 const ASSETS = [
   './',
   './index.html',

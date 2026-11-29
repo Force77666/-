@@ -183,17 +183,24 @@ const FX = (() => {
     });
   }
 
-  function burst(x, y, n = 25, combo = 1) {
+  function burst(x, y, n = 25, combo = 1, palette = null) {
     const boost = 1 + Math.min(combo, 12) * 0.06;
+    const hues = palette || [222, 240, 262, 285, 320];
     for (let i = 0; i < n; i++) {
       const a = rand(0, Math.PI * 2), sp = rand(3, 9) * boost;
       const life = rand(35, 65);
       sparks.push({
         x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2,
-        life, max: life, w: rand(1.6, 3),
-        hue: [222, 240, 262, 285, 320][i % 5] + rand(-8, 8), l: rand(55, 68)
+        life, max: life, w: rand(1.6, 3.2),
+        hue: hues[i % hues.length] + rand(-7, 7), l: rand(52, 68)
       });
     }
+  }
+
+  /** Всплеск золотых и изумрудных частиц при разблокировке личной награды */
+  function rewardBurst(x, y, combo = 1) {
+    shock(x, y, combo + 3, { speed: 920, life: 1150, power: 3.4, band: 80, glow: 1.9 });
+    burst(x, y, 42, combo + 2, [42, 48, 54, 152, 165]); // золото + изумруд
   }
 
   function supernova() {
@@ -212,5 +219,5 @@ const FX = (() => {
 
   function init(anchorEl) { anchor = anchorEl; resize(); start(); }
 
-  return { init, shock, burst, supernova };
+  return { init, shock, burst, rewardBurst, supernova };
 })();

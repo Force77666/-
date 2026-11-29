@@ -29,6 +29,10 @@
       <span>Задачи</span>
     </div>
     <div class="nav-right">
+      <button id="autoBtn" class="auto-nav-btn" type="button" title="Конструктор автозадач">
+        <span>Автозадачи&nbsp;↻</span>
+        <span id="autoCountBadge" class="auto-count">0</span>
+      </button>
       <div id="streak" class="streak" title="Серия дней">
         <span class="flame">🔥</span><span id="streakNum">0</span>&nbsp;дн.
         <span id="freezeBadge" class="freeze-badge" title="Заморозки стрика (спасают серию при пропуске дня)">❄️<span id="freezeNum">1</span></span>
@@ -53,11 +57,33 @@
         <input id="taskInput" type="text" maxlength="200" placeholder="Что нужно сделать?" enterkeyhint="done" aria-label="Новая задача">
         <button type="submit" class="pill pill-dark">Добавить</button>
       </form>
-      <button id="focusToggle" class="focus-toggle" type="button" aria-pressed="false">
-        <span class="ft-switch"><span></span></span>
-        <span>★ В Фокус дня</span>
-        <span class="ft-count" id="focusCount">0/3</span>
-      </button>
+
+      <div class="composer-opts">
+        <button id="focusToggle" class="focus-toggle" type="button" aria-pressed="false">
+          <span class="ft-switch"><span></span></span>
+          <span>★ В Фокус дня</span>
+          <span class="ft-count" id="focusCount">0/3</span>
+        </button>
+        <button id="rewardToggle" class="reward-toggle" type="button" aria-expanded="false">
+          <span>🔒 После этого я...</span>
+          <span id="rewardToggleDot" class="rt-dot" hidden></span>
+        </button>
+      </div>
+
+      <div id="rewardDrawer" class="reward-drawer" hidden>
+        <div class="reward-field-wrap">
+          <span class="reward-prefix">🔒 После этого я:</span>
+          <input id="rewardInput" type="text" maxlength="140" placeholder="Сесть за ПК / 20 мин YouTube / Вкусный кофе">
+          <button id="rewardClear" type="button" class="reward-clear" aria-label="Очистить награду" hidden>✕</button>
+        </div>
+        <div class="reward-chips" data-target="rewardInput">
+          <button type="button" class="r-chip" data-val="Сесть за ПК">Сесть за ПК</button>
+          <button type="button" class="r-chip" data-val="20 мин YouTube">20 мин YouTube</button>
+          <button type="button" class="r-chip" data-val="Вкусный кофе">Вкусный кофе</button>
+          <button type="button" class="r-chip" data-val="Серия сериала">Серия сериала</button>
+          <button type="button" class="r-chip" data-val="Свободный час">Свободный час</button>
+        </div>
+      </div>
     </div>
 
     <nav class="filters" role="tablist">
@@ -75,6 +101,209 @@
       <button id="clearDone" class="link">Очистить выполненные</button>
     </footer>
   </main>
+
+  <!-- Всплывающая неоновая карточка разблокированной награды -->
+  <div id="rewardPopup" class="reward-popup" role="alertdialog" aria-live="assertive" hidden>
+    <div class="rp-glow"></div>
+    <div class="rp-body">
+      <div class="rp-icon">🔓</div>
+      <div class="rp-content">
+        <div class="rp-kicker">Задача закрыта! Теперь можешь:</div>
+        <div id="rpText" class="rp-text"></div>
+      </div>
+      <button id="rpClaim" type="button" class="rp-claim">Забрать</button>
+    </div>
+  </div>
+
+  <!-- Шторка «Конструктор автозадач» -->
+  <div id="autoBackdrop" class="sheet-backdrop" hidden></div>
+  <section id="autoSheet" class="sheet sheet-large" aria-hidden="true" role="dialog" aria-label="Конструктор автозадач">
+    <div class="sheet-handle"></div>
+
+    <!-- Экран 1: Список шаблонов и быстрые пресеты -->
+    <div id="autoListView" class="auto-view">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">Автозадачи ↻</h2>
+          <p class="sheet-sub">Шаблоны регулярных заданий с личной наградой</p>
+        </div>
+        <button id="autoNewBtn" type="button" class="pill pill-dark pill-sm">+ Новый шаблон</button>
+      </div>
+
+      <label class="setting pause-bar">
+        <span>
+          <span class="setting-name">Пауза всех автозадач</span>
+          <span class="setting-desc">На случай болезни, дороги или отпуска</span>
+        </span>
+        <input id="autoPauseSwitch" type="checkbox" class="switch" role="switch">
+      </label>
+
+      <div class="presets-block">
+        <div class="block-label">⚡ Быстрые пресеты дисциплины (в 1 тап)</div>
+        <div class="presets-grid" id="presetsGrid">
+          <button type="button" class="preset-card" data-preset="morning">
+            <span class="pc-top"><span class="pc-tag">Утро</span><span class="pc-add">+ Добавить</span></span>
+            <span class="pc-title">Утренний старт (вода + кровать)</span>
+            <span class="pc-reward">🔒 Можно проверить телефон и соцсети</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="skill">
+            <span class="pc-top"><span class="pc-tag">Навык • 15м</span><span class="pc-add">+ Добавить</span></span>
+            <span class="pc-title">15 мин главного навыка</span>
+            <span class="pc-reward">🔒 Перерыв 10 мин / музыка</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="body">
+            <span class="pc-top"><span class="pc-tag">Здоровье</span><span class="pc-add">+ Добавить</span></span>
+            <span class="pc-title">Физический минимум дня</span>
+            <span class="pc-reward">🔒 Свободный вечер за ПК</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="evening">
+            <span class="pc-top"><span class="pc-tag">Дом • 5м</span><span class="pc-add">+ Добавить</span></span>
+            <span class="pc-title">Вечерняя зачистка (5 мин)</span>
+            <span class="pc-reward">🔒 Чистый отдых перед сном</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="templates-block">
+        <div class="block-label">Мои шаблоны (<span id="tplTotalCount">0</span>)</div>
+        <div id="tplList" class="tpl-list"></div>
+      </div>
+
+      <button id="autoCloseBtn" type="button" class="pill pill-dark sheet-done">Закрыть</button>
+    </div>
+
+    <!-- Экран 2: Редактор шаблона автозадачи -->
+    <form id="autoFormView" class="auto-view" autocomplete="off" hidden>
+      <div class="sheet-head">
+        <h2 id="tplFormTitle" class="sheet-title">Новый шаблон</h2>
+        <button id="tplCancelBtn" type="button" class="pill pill-light pill-sm">Назад</button>
+      </div>
+
+      <input type="hidden" id="tplId">
+
+      <div class="f-group">
+        <label class="f-label" for="tplTitle">Название задачи *</label>
+        <input id="tplTitle" class="f-input" type="text" maxlength="160" required placeholder="Например: 20 минут чтения">
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="tplNote">Короткая заметка / чек-лист (необязательно)</label>
+        <input id="tplNote" class="f-input" type="text" maxlength="180" placeholder="Например: Выпить стакан воды • Заправить кровать">
+      </div>
+
+      <div class="f-group">
+        <label class="f-label" for="tplReward">🔒 Награда при закрытии («После этого я...»)</label>
+        <input id="tplReward" class="f-input" type="text" maxlength="140" placeholder="Что приятного разрешено сразу после выполнения?">
+        <div class="reward-chips" data-target="tplReward">
+          <button type="button" class="r-chip" data-val="Сесть за ПК">Сесть за ПК</button>
+          <button type="button" class="r-chip" data-val="Серия сериала">Серия сериала</button>
+          <button type="button" class="r-chip" data-val="Кофе/чай">Кофе/чай</button>
+          <button type="button" class="r-chip" data-val="Свободный час">Свободный час</button>
+        </div>
+      </div>
+
+      <div class="f-row">
+        <div class="f-group">
+          <label class="f-label" for="tplTag">Направление / Тег</label>
+          <input id="tplTag" class="f-input" type="text" maxlength="32" placeholder="Здоровье, Работа...">
+          <div class="reward-chips" data-target="tplTag">
+            <button type="button" class="r-chip" data-val="Утро">Утро</button>
+            <button type="button" class="r-chip" data-val="Навык">Навык</button>
+            <button type="button" class="r-chip" data-val="Здоровье">Здоровье</button>
+            <button type="button" class="r-chip" data-val="Дом">Дом</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="f-group">
+        <span class="f-label">Таймер по умолчанию</span>
+        <div class="seg-group" id="tplTimerBtns">
+          <button type="button" class="seg-btn" data-min="0">Без таймера</button>
+          <button type="button" class="seg-btn active" data-min="5">5 мин</button>
+          <button type="button" class="seg-btn" data-min="15">15 мин</button>
+          <button type="button" class="seg-btn" data-min="25">25 мин</button>
+          <button type="button" class="seg-btn" data-min="custom">Своё</button>
+        </div>
+        <div id="tplCustomTimerWrap" class="f-inline" hidden>
+          <span>Длительность (мин):</span>
+          <input id="tplCustomTimer" class="f-input f-input-sm" type="number" min="1" max="180" value="10">
+        </div>
+      </div>
+
+      <label class="setting f-switch-row">
+        <span>
+          <span class="setting-name">★ Сразу кидать в Фокус дня</span>
+          <span class="setting-desc">Если в Фокусе дня есть свободный слот (до 3)</span>
+        </span>
+        <input id="tplFocus" type="checkbox" class="switch" role="switch">
+      </label>
+
+      <div class="f-group">
+        <span class="f-label">Расписание</span>
+        <div class="seg-group" id="tplSchedModes">
+          <button type="button" class="seg-btn active" data-mode="daily">Ежедневно</button>
+          <button type="button" class="seg-btn" data-mode="weekdays">Дни недели</button>
+          <button type="button" class="seg-btn" data-mode="interval">Интервал</button>
+          <button type="button" class="seg-btn" data-mode="monthday">День месяца</button>
+        </div>
+
+        <!-- Дни недели -->
+        <div id="schedWeekdays" class="sched-box" hidden>
+          <div class="dow-row" id="dowBtns">
+            <button type="button" class="dow-btn active" data-d="1">Пн</button>
+            <button type="button" class="dow-btn active" data-d="2">Вт</button>
+            <button type="button" class="dow-btn active" data-d="3">Ср</button>
+            <button type="button" class="dow-btn active" data-d="4">Чт</button>
+            <button type="button" class="dow-btn active" data-d="5">Пт</button>
+            <button type="button" class="dow-btn" data-d="6">Сб</button>
+            <button type="button" class="dow-btn" data-d="0">Вс</button>
+          </div>
+          <div class="dow-presets">
+            <button type="button" class="r-chip" data-dow="weekdays">Будни (Пн–Пт)</button>
+            <button type="button" class="r-chip" data-dow="weekends">Выходные (Сб–Вс)</button>
+            <button type="button" class="r-chip" data-dow="all">Все дни</button>
+          </div>
+        </div>
+
+        <!-- Интервал -->
+        <div id="schedInterval" class="sched-box f-inline" hidden>
+          <span>Повторять каждые</span>
+          <input id="tplIntervalDays" class="f-input f-input-sm" type="number" min="2" max="90" value="2">
+          <span>дн.</span>
+        </div>
+
+        <!-- День месяца -->
+        <div id="schedMonthday" class="sched-box" hidden>
+          <div class="f-inline">
+            <span>Число месяца (1–31):</span>
+            <input id="tplMonthDay" class="f-input f-input-sm" type="number" min="1" max="31" value="1">
+          </div>
+          <label class="chk-line">
+            <input id="tplMonthLast" type="checkbox">
+            <span>Последний день месяца</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="f-group">
+        <span class="f-label">Поведение при пропуске (если вчера не выполнил)</span>
+        <div class="miss-group" id="tplMissBtns">
+          <button type="button" class="miss-btn active" data-miss="replace">
+            <span class="mb-title">Не копить дубли</span>
+            <span class="mb-desc">Обновлять невыполненную задачу на сегодня</span>
+          </button>
+          <button type="button" class="miss-btn" data-miss="debt">
+            <span class="mb-title">Оставлять как долг (макс. 2 шт.)</span>
+            <span class="mb-desc">Покажет пометку долга и добавит новую задачу</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="pill pill-dark sheet-done">Сохранить шаблон</button>
+      </div>
+    </form>
+  </section>
 
   <!-- Шторка настроек -->
   <div id="sheetBackdrop" class="sheet-backdrop" hidden></div>
@@ -103,6 +332,17 @@
     </div>
     <div class="setting stat">
       <span class="setting-name">Закрыто сегодня</span><span id="statToday">0</span>
+    </div>
+    <div class="setting stat">
+      <span>
+        <span class="setting-name">Резервная копия (JSON)</span>
+        <span class="setting-desc">Задачи, автозадачи, награды и стрик</span>
+      </span>
+      <div class="backup-btns">
+        <button id="exportBtn" type="button" class="pill pill-light pill-sm">Экспорт</button>
+        <button id="importBtn" type="button" class="pill pill-light pill-sm">Импорт</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
     </div>
     <button id="sheetClose" class="pill pill-dark sheet-done">Готово</button>
   </section>
