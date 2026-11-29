@@ -31,6 +31,7 @@
     <div class="nav-right">
       <div id="streak" class="streak" title="Серия дней">
         <span class="flame">🔥</span><span id="streakNum">0</span>&nbsp;дн.
+        <span id="freezeBadge" class="freeze-badge" title="Заморозки стрика (спасают серию при пропуске дня)">❄️<span id="freezeNum">1</span></span>
       </div>
       <button id="installBtn" class="pill pill-dark pill-sm" hidden>Установить</button>
       <button id="settingsBtn" class="icon-btn" aria-label="Настройки">
@@ -92,6 +93,13 @@
     </div>
     <div class="setting stat">
       <span class="setting-name">Лучшая серия</span><span id="statBest">0 дн.</span>
+    </div>
+    <div class="setting stat">
+      <span>
+        <span class="setting-name">Заморозки стрика ❄️</span>
+        <span class="setting-desc">+1 за каждые 7 дней серии (макс. 2)</span>
+      </span>
+      <span id="statFreeze">1 / 2</span>
     </div>
     <div class="setting stat">
       <span class="setting-name">Закрыто сегодня</span><span id="statToday">0</span>

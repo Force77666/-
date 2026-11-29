@@ -74,6 +74,19 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   box-shadow: 0 0 18px rgba(123, 92, 255, .32), 0 0 6px rgba(58, 123, 253, .28);
 }
 .streak.lit .flame { filter: drop-shadow(0 0 6px rgba(255, 120, 30, .9)); transform: scale(1.08); }
+.streak.frozen {
+  color: #1967d2;
+  background: linear-gradient(#f2f8ff, #f2f8ff) padding-box, linear-gradient(90deg, #38b6ff, #3a7bfd, #7b5cff) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 0 16px rgba(56, 182, 255, .32);
+}
+.freeze-badge {
+  display: inline-flex; align-items: center; gap: 2px;
+  margin-left: 4px; padding-left: 6px;
+  border-left: 1px solid rgba(0, 0, 0, .1);
+  font-size: 12px; font-weight: 600; color: #1a73e8;
+}
+.freeze-badge.empty { opacity: .4; filter: grayscale(1); }
 @keyframes warnPulse {
   0%, 100% { opacity: .62; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.03); border-color: rgba(123, 92, 255, .35); }

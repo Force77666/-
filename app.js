@@ -5,6 +5,7 @@
   const STATS_KEY = 'tasks:stats';
   const TIMER_MS = 5 * 60 * 1000;
   const FOCUS_MAX = 3;
+  const FREEZE_MAX = 2;
   const $ = (s) => document.querySelector(s);
 
   const els = {
@@ -13,21 +14,34 @@
     left: $('#leftCount'), clear: $('#clearDone'), today: $('#today'),
     toast: $('#toast'), install: $('#installBtn'),
     streak: $('#streak'), streakNum: $('#streakNum'),
+    freezeBadge: $('#freezeBadge'), freezeNum: $('#freezeNum'),
     focusToggle: $('#focusToggle'), focusCount: $('#focusCount'),
     settingsBtn: $('#settingsBtn'), sheet: $('#sheet'), backdrop: $('#sheetBackdrop'),
     sheetClose: $('#sheetClose'), soundSwitch: $('#soundSwitch'),
-    statStreak: $('#statStreak'), statBest: $('#statBest'), statToday: $('#statToday')
+    statStreak: $('#statStreak'), statBest: $('#statBest'), statFreeze: $('#statFreeze'), statToday: $('#statToday')
   };
 
   // ---------- Даты ----------
   const ymd = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); };
+  const daysBetween = (a, b) => {
+    const [ay, am, ad] = a.split('-').map(Number);
+    const [by, bm, bd] = b.split('-').map(Number);
+    return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / 86400000);
+  };
 
   // ---------- Хранилище ----------
   const loadJSON = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
   let tasks = loadJSON(KEY, []);
-  let stats = Object.assign({ streak: 0, best: 0, last: null, combo: { date: null, n: 0 }, undo: null }, loadJSON(STATS_KEY, {}));
+  const savedStats = loadJSON(STATS_KEY, {});
+  let stats = Object.assign(
+    { streak: 0, best: 0, last: null, freezeCount: 1, frozenOn: null, combo: { date: null, n: 0 }, undo: null },
+    savedStats
+  );
+  // Гарантируем валидное число заморозок (0..2), при первом запуске — 1 стартовая
+  if (typeof stats.freezeCount !== 'number' || Number.isNaN(stats.freezeCount)) stats.freezeCount = 1;
+  stats.freezeCount = Math.min(FREEZE_MAX, Math.max(0, Math.floor(stats.freezeCount)));
   const save = () => localStorage.setItem(KEY, JSON.stringify(tasks));
   const saveStats = () => localStorage.setItem(STATS_KEY, JSON.stringify(stats));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -45,29 +59,59 @@
   }
   const vibrate = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 
-  // ---------- Стрик (loss aversion) ----------
+  // ---------- Стрик (loss aversion + Streak Freeze) ----------
   function checkDay() {
     const today = ymd();
-    if (stats.last && stats.last !== today && stats.last !== yesterday()) {
-      stats.streak = 0;            // вчерашний день пропущен целиком — серия сгорела
+    let freezeUsed = 0;
+    if (stats.last && stats.last !== today) {
+      const missed = daysBetween(stats.last, today) - 1; // сколько полных дней пропущено между last и сегодня
+      if (missed > 0) {
+        if (stats.streak > 0 && stats.freezeCount >= missed) {
+          // Заморозки спасают серию: закрываем пропущенные дни до вчерашнего
+          stats.freezeCount -= missed;
+          stats.last = yesterday();
+          stats.frozenOn = today;
+          freezeUsed = missed;
+        } else {
+          stats.streak = 0; // заморозок не хватило — серия сгорела
+          stats.frozenOn = null;
+        }
+      }
     }
     if (stats.combo.date !== today) stats.combo = { date: today, n: 0 };
     if (stats.undo && stats.undo.date !== today) stats.undo = null;
     saveStats();
+    if (freezeUsed > 0) {
+      setTimeout(() => {
+        showToast(`Заморозка спасла серию (${stats.streak} дн.) ❄️`, { neon: true, ms: 4200 });
+      }, 350);
+    }
   }
 
   function onComplete() {
     const today = ymd();
     if (stats.combo.date !== today) stats.combo = { date: today, n: 0 };
     stats.combo.n += 1;
+    let earnedFreeze = false;
     if (stats.last !== today) {
-      stats.undo = { date: today, streak: stats.streak, last: stats.last };
+      stats.undo = {
+        date: today,
+        streak: stats.streak,
+        last: stats.last,
+        freezeCount: stats.freezeCount,
+        frozenOn: stats.frozenOn
+      };
       stats.streak = stats.last === yesterday() ? stats.streak + 1 : 1;
       stats.last = today;
       stats.best = Math.max(stats.best, stats.streak);
+      // Начисление: за каждые 7 дней активного стрика подряд +1 заморозка (макс. 2)
+      if (stats.streak > 0 && stats.streak % 7 === 0 && stats.freezeCount < FREEZE_MAX) {
+        stats.freezeCount = Math.min(FREEZE_MAX, stats.freezeCount + 1);
+        earnedFreeze = true;
+      }
     }
     saveStats();
-    return stats.combo.n;
+    return { combo: stats.combo.n, earnedFreeze };
   }
 
   function onUncomplete(task) {
@@ -75,8 +119,10 @@
     if (task.doneAt === today && stats.combo.n > 0) stats.combo.n -= 1;
     const doneToday = tasks.filter((t) => t.done && t.doneAt === today).length;
     if (doneToday === 0 && stats.last === today && stats.undo && stats.undo.date === today) {
-      stats.streak = stats.undo.streak;   // откатываем сегодняшний прирост
+      stats.streak = stats.undo.streak;   // откатываем сегодняшний прирост и выданную заморозку
       stats.last = stats.undo.last;
+      if (typeof stats.undo.freezeCount === 'number') stats.freezeCount = stats.undo.freezeCount;
+      stats.frozenOn = stats.undo.frozenOn ?? null;
       stats.undo = null;
     }
     saveStats();
@@ -162,12 +208,20 @@
     els.left.textContent = total ? `${left} ${plural(left, ['осталась', 'осталось', 'осталось'])}` : '';
     els.clear.hidden = done === 0;
 
-    // стрик
+    // стрик + заморозки
     els.streakNum.textContent = stats.streak;
     const lit = stats.last === today;
+    const frozenToday = !lit && stats.frozenOn === today;
     els.streak.classList.toggle('lit', lit);
-    els.streak.classList.toggle('warn', !lit);
-    els.streak.title = lit ? 'Серия продлена сегодня' : 'Закройте хотя бы одну задачу, чтобы не потерять серию';
+    els.streak.classList.toggle('frozen', frozenToday);
+    els.streak.classList.toggle('warn', !lit && !frozenToday);
+    els.streak.title = lit
+      ? `Серия продлена сегодня • Заморозок: ${stats.freezeCount}/${FREEZE_MAX}`
+      : frozenToday
+        ? `Серия спасена заморозкой • Закройте задачу сегодня (заморозок: ${stats.freezeCount}/${FREEZE_MAX})`
+        : `Закройте задачу, чтобы не потерять серию • Заморозок: ${stats.freezeCount}/${FREEZE_MAX}`;
+    els.freezeNum.textContent = stats.freezeCount;
+    els.freezeBadge.classList.toggle('empty', stats.freezeCount === 0);
 
     // фокус
     const focusCount = tasks.filter((t) => t.focus && !t.done).length;
@@ -179,6 +233,7 @@
     // статистика в настройках
     els.statStreak.textContent = `${stats.streak} дн.`;
     els.statBest.textContent = `${stats.best} дн.`;
+    els.statFreeze.textContent = `${stats.freezeCount} / ${FREEZE_MAX}`;
     els.statToday.textContent = doneToday;
   }
 
@@ -255,7 +310,7 @@
       t.doneAt = ymd();
       t.timerEnd = null;
       save();
-      const combo = onComplete();
+      const { combo, earnedFreeze } = onComplete();
 
       // JUICE
       const r = btn.getBoundingClientRect();
@@ -270,10 +325,13 @@
       btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
       li.querySelector('.timer-btn')?.remove();
       if (combo >= 2) showComboBadge(x, y, combo);
+      if (earnedFreeze) {
+        showToast('Получена заморозка стрика ❄️', { neon: true, ms: 4000 });
+      }
       renderStats();
 
       const allDone = tasks.length > 0 && tasks.every((x) => x.done);
-      if (allDone) setTimeout(dayClosed, 380);
+      if (allDone) setTimeout(dayClosed, earnedFreeze ? 1600 : 380);
       scheduleRender(allDone ? 900 : 750);
     } else {
       t.done = false;
